@@ -1,35 +1,36 @@
-# r2modmanPlus
+# r2modmanPlus — Native Desktop Mod Manager for Thunderstore Games
 
-Organize BepInEx and Thunderstore modpacks across multiple games, resolve SemVer dependency graphs and mod conflicts automatically, edit `.cfg` plugin files with typed controls, and share `.r2z` profile codes—local-first and ready immediately with no account required.
+r2modmanPlus is the upstream open-source Electron + Quasar/Vue 3 desktop mod manager (`ebkr/r2modmanPlus` v3.2.22, MIT) adapted as a Nimi Native Desktop application. Manage isolated filesystem mod profiles across Thunderstore-supported games (Risk of Rain 2, Lethal Company, Valheim, GTFO, Dyson Sphere Program, Inscryption, and more), resolve dependencies, edit on-disk BepInEx/MelonLoader `.cfg` files, export and re-import authentic `.r2z` ZIP profile archives, and launch modded or vanilla games locally.
 
-## What you can do today
+## First Steps
 
-- **Manage mods across four preloaded game ecosystems**: Switch instantly between *Risk of Rain 2*, *Lethal Company*, *Valheim*, and *Hollow Knight*. Enable or disable installed mods, pin specific SemVer versions, install packages from the bundled local catalog, and filter by search query, category, status, or tag.
-- **Create profiles and resolve dependencies deterministically**: Create, clone, rename, and delete isolated mod profiles per game. The built-in topological SemVer resolver detects missing dependencies, disabled prerequisites, SemVer version mismatches, incompatible mod conflicts, and circular dependency chains, then computes a deterministic load order. Use **Auto-Resolve Missing Deps** and **Fix Conflicts** for one-click repair.
-- **Import and export Thunderstore / `.r2z` profile codes**: Copy a compact `r2z1:` Base64 profile code or export/import JSON `.r2z` profile manifests including enabled states, pinned versions, and modified BepInEx configs.
-- **Edit BepInEx `.cfg` INI files safely**: Inspect and edit plugin configuration files with section search, type-aware controls (boolean switches, bounded float/integer sliders, enum selectors, and text inputs), default-value indicators, per-key and per-file reset, live raw `.cfg` preview, and `.cfg` download.
-- **Consult the on-demand AI Mod Conflict & Load-Order Doctor (`mod_doctor`)**: Open the **AI Mod Doctor** slide-over drawer to diagnose dependency conflicts, load-order risks, or co-op configuration drift using your configured Nimi Runtime model, then apply the proposed profile and `.cfg` patch in one click.
-- **Share profiles with authorized local Nimi apps (`io.github.nimiplatform.r2modmanplus.profiles.v1`)**: When granted in Nimi Home Integrations, connected local Nimi apps can list your local mod profiles (`profiles.list`) and export `.r2z` profile codes (`profiles.export_code`).
+1. **Select a game immediately (no sign-in required)** — r2modmanPlus launches offline/guest-preview directly into the full native mod manager. Pick any supported Thunderstore game and create or switch between isolated on-disk mod profiles.
+2. **Install, enable, disable & configure mods** — Browse online Thunderstore packages, inspect dependency trees, toggle mods cleanly in your isolated profile directory, and edit real on-disk `.cfg` configuration files without polluting your base game installation.
+3. **Share and back up real `.r2z` profile archives** — Export any profile to an authentic `.r2z` ZIP archive (`export.r2x` YAML manifest + profile config files) or import `.r2z` files and Thunderstore profile codes into fresh profiles with full round-trip fidelity.
 
-## First steps
+## Optional AI Mod Compatibility & Load-Order Doctor (Nimi Runtime)
 
-1. Open **Installed & Online Mods** to inspect the active *Risk of Rain 2* profile, toggle mods, pin versions, or install additional packages from the **Online Catalog** tab.
-2. Switch to **Profiles & Load Order** (or select the preloaded *Co-op Chaos (Debug)* profile) to inspect live SemVer diagnostics, test one-click **Auto-Resolve Missing Deps** and **Fix Conflicts**, and review the computed topological load order.
-3. Open **Config Editor** to tune BepInEx `.cfg` settings with typed controls and preview or download the generated INI file.
+Click the **AI Mod Doctor** button in the bottom activity bar whenever you want on-demand diagnostics routed through your connected Nimi PC (`mod_doctor` slot):
 
-## Configuration and sign-in
+- Inspects the active profile's installed mod list, versions, enabled/disabled state, and dependency relationships.
+- Explains likely version mismatches, missing dependencies, or mod conflicts and suggests concrete steps you can review and apply manually.
+- Never modifies, overwrites, or deletes local mod profiles or game files automatically.
 
-- No sign-in or Nimi PC connection is required to switch games, install or pin local catalog mods, resolve dependencies and conflicts, edit BepInEx `.cfg` files, or import and export `.r2z` profile codes.
-- Connecting to Nimi PC is requested only on demand when you invoke the optional **AI Mod Conflict & Load-Order Doctor** (`mod_doctor` text slot). Model selection is managed inside Nimi Center, and cross-app integration permissions are managed under Nimi Home Integrations.
+If Nimi is disconnected or the `mod_doctor` slot is unconfigured, invoking the AI Mod Doctor opens Nimi Center to guide setup while leaving all local mod profiles and ongoing desktop operations untouched.
 
-## Data handling
+## Data & Privacy
 
-- All game profiles, mod selections, pinned versions, BepInEx `.cfg` edits, and theme preferences are stored locally in your browser's `localStorage` and remain private on your device.
-- This app sends no telemetry, usage analytics, or mod profiles to external publisher servers.
-- When you run the **AI Mod Doctor**, only your entered prompt, the active game's catalog summary, current profile mods, dependency diagnostics, and relevant `.cfg` keys are sent to your configured Nimi Runtime model.
+- All game profiles, downloaded mod caches, `.r2z` exports, `.cfg` edits, and manager settings live strictly in app-owned OS storage (`app-owned-os-storage`) on your local computer.
+- Local profiles and mod files are NEVER deleted or uploaded on Nimi disconnect, sign-out, revocation, or account switch. Only private AI diagnostic chat history in the AI Mod Doctor drawer is cleared on sign-out, revocation, or account switch.
+- Network access to public Thunderstore APIs/CDNs (`thunderstore.io`) happens directly from this desktop application when browsing or downloading community mod packages or profile codes. No publisher usage analytics or telemetry are collected (`telemetry: []`).
 
-## Limitations and help
+## Limitations
 
-- This local-first web workbench focuses on multi-game profile management, deterministic SemVer dependency and conflict resolution, `.r2z` profile code interchange, and BepInEx `.cfg` editing against bundled game catalogs. Direct local filesystem injection, Steam/Doorstop process launching, and live Thunderstore binary downloads are not performed inside the browser sandbox.
-- Review AI-proposed mod lists and `.cfg` patches before applying them to shared multiplayer profiles.
-- Adapted under the MIT License from [ebkr/r2modmanPlus](https://github.com/ebkr/r2modmanPlus) by Cade Ayres and contributors. Report Nimi adaptation issues at [nimiplatform/r2modmanPlus](https://github.com/nimiplatform/r2modmanPlus/issues).
+- Native desktop (`carriers: [native]`) only: Steam/Epic/Xbox directory discovery, OS filesystem profile symlinking/copying, and BepInEx/MelonLoader/Doorstop game launching require native OS filesystem and child-process access.
+- Game updates and third-party mod compatibility remain governed by each game's Thunderstore community packages.
+
+## Help & Upstream Project
+
+- Upstream baseline: `ebkr/r2modmanPlus` v3.2.22 (`b2b4cbd`, MIT License)
+- Nimi adaptation repository & issues: https://github.com/nimiplatform/r2modmanPlus/issues
+- Upstream repository: https://github.com/ebkr/r2modmanPlus

@@ -4,50 +4,51 @@ profile: standalone
 app_id: io.github.nimiplatform.r2modmanplus
 public_slug: r2modmanplus
 carriers:
-  - managed-web
-  - web
-routing_mode: spa
+  - native
 surface_tone: auto
 access_mode: guest-preview
 locales:
   en:
     display_name: r2modmanPlus
-    summary: Local-first multi-game mod manager and profile workbench with topological SemVer dependency and conflict resolution, .r2z Thunderstore profile codes, BepInEx .cfg INI editing, and an on-demand AI Mod Conflict & Load-Order Doctor.
+    summary: Open-source native desktop mod manager for Thunderstore games with isolated OS-disk profiles, live package & dependency management, authentic .r2z ZIP profile import/export, BepInEx/MelonLoader configuration editing, and an optional on-demand Nimi AI Mod Compatibility Doctor.
   zh:
-    display_name: r2modmanPlus 模组管理工坊
-    summary: 本地优先的多游戏模组管理与配置工坊，内置拓扑 SemVer 依赖与冲突解析、.r2z Thunderstore 配置码导入导出、BepInEx .cfg 图形编辑器及按需 AI 模组冲突与加载顺序诊断助手。
+    display_name: r2modmanPlus 模组管理器
+    summary: 基于上游开源 Electron + Quasar/Vue 3 引擎的原生桌面模组管理器，支持 Thunderstore 游戏生态、真实本地磁盘隔离配置、依赖解析与冲突管理、标准 .r2z ZIP 配置导入导出、BepInEx/MelonLoader 配置编辑及按需 Nimi AI 模组诊断助手。
 app_access:
   - runtime.consume
-  - integration.provide
 ai_slots:
   - slot_id: mod_doctor
     capability_contract: text.generate
-    label: AI Mod Conflict & Load-Order Doctor
-    description: Diagnoses SemVer dependency conflicts, load-order problems, and BepInEx configuration issues for your active game profile and proposes structured profile and config patches on demand.
+    label: AI Mod Compatibility & Load-Order Doctor
+    description: Inspects your active local r2modman profile mod list and dependency graph on demand to diagnose compatibility conflicts and load-order issues without modifying disk files automatically.
     required: false
-remote_access:
-  mode: direct
 storage_policy:
-  kind: nimi-mediated-default
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: '%APPDATA%/r2modmanPlus-local/<game>/profiles/*'
+      purpose: Isolated per-game mod profiles, mods.yml manifests, BepInEx/MelonLoader .cfg files, and installed mod files.
+      expected_size_band: 10 MB - 10 GB depending on user-installed game mods
+    - path_pattern: '%APPDATA%/r2modmanPlus-local/<game>/cache/*'
+      purpose: Cached downloaded Thunderstore mod packages and exported .r2z ZIP profile archives.
+      expected_size_band: 10 MB - 5 GB depending on cached packages
+    - path_pattern: '%APPDATA%/r2modmanPlus-local/config/*'
+      purpose: Local manager preferences, game folder paths, and window state.
+      expected_size_band: '< 5 MB'
 build:
   output_dir: dist/renderer
-  build_command: pnpm run build
   test_command: pnpm run test:app
   targets:
-    desktop-universal:
-      payload_path: dist/renderer
-      runtime_entry: payload/index.html
-      build_command: pnpm run build
-    web:
-      payload_path: dist-web
-      runtime_entry: payload/index.html
-      build_command: pnpm run build:web
+    windows-x86_64:
+      payload_path: dist-electron-package/r2modmanplus-win32-x64
+      runtime_entry: payload/r2modmanplus.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/r2modmanplus-darwin-arm64
+      runtime_entry: payload/r2modmanplus.app/Contents/MacOS/r2modmanplus
+      build_command: pnpm run build:electron:production
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:4521
-  web:
-    command: pnpm run dev:web
-    local_port: 4521
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -58,13 +59,13 @@ safety_profile:
     subject_notice: not-applicable
     outputs:
       - modality: text
-        exposure: exportable
+        exposure: in-app-only
         publication_control: not-applicable
         in_product_notice: present
-        export_visible_marking: absent
+        export_visible_marking: not-applicable
         machine_readable_marking: absent
   data_practices:
-    publisher_direct_external_network: false
+    publisher_direct_external_network: true
     telemetry: []
     third_party_account: none
     user_content_sharing: none

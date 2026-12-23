@@ -1,14 +1,16 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <title>r2modmanPlus — Multi-Game Mod Manager &amp; Profile Workbench</title>
+    <title>r2modmanPlus</title>
+    <link rel="icon" type="image/png" sizes="128x128" href="./icons/favicon-128x128.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32x32.png" />
+    <link rel="icon" type="image/x-icon" href="./favicon.ico" />
   </head>
   <body>
-    <div id="root"></div>
-    <nimi-shell app-id="io.github.nimiplatform.r2modmanplus"></nimi-shell>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="q-app"></div>
+    <nimi-shell app-id="io.github.nimiplatform.r2modmanplus" access-mode="guest-preview"></nimi-shell>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

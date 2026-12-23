@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node", "electron"]
+  },
+  "include": [
+    "src-electron/**/*.ts",
+    "src-electron/**/*.cts",
+    "src-electron/**/*.d.ts"
+  ],
+  "exclude": [
+    "src-electron/electron-main.ts",
+    "src-electron/electron-main.dev.ts",
+    "src-electron/electron-preload.ts"
+  ]
+}

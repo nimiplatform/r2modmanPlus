@@ -4,32 +4,57 @@ import {
   NIMI_CONNECTION_REQUIRED_REASON_CODE,
   requireNimiRuntime,
   waitForNimiShell,
+  type NimiAppSessionSnapshot,
   type NimiRequireRuntimeBlockedResult,
   type NimiRequireRuntimeOptions,
   type NimiRequireRuntimeResult,
+  type NimiScopeChangeReason,
   type NimiShellElement,
 } from '@nimiplatform/app-shell';
 
-export {
-  getNimiShell,
-  isNimiConnectionRequiredResult,
-  NIMI_CONNECTION_REQUIRED_REASON_CODE,
-  requireNimiRuntime,
-  waitForNimiShell,
-};
-
+export { isNimiConnectionRequiredResult, NIMI_CONNECTION_REQUIRED_REASON_CODE };
 export type {
   NimiRequireRuntimeBlockedResult,
   NimiRequireRuntimeOptions,
   NimiRequireRuntimeResult,
-  NimiShellElement,
 };
 
 export type RequireRuntimeFn = (
   options?: NimiRequireRuntimeOptions,
 ) => Promise<NimiRequireRuntimeResult>;
 
+export type SessionResetReason = 'revoked' | 'signed-out' | 'account-switched';
+
+let customRequireRuntime: RequireRuntimeFn | null = null;
+let accountEpoch = 0;
+let activeViewKey: string | null = null;
 const activeCancelHandlers = new Set<() => void>();
+
+export function setRequireRuntimeOverride(fn: RequireRuntimeFn | null): void {
+  customRequireRuntime = fn;
+}
+
+export function getAccountEpoch(): number {
+  return accountEpoch;
+}
+
+export function getActiveViewKey(): string | null {
+  return activeViewKey;
+}
+
+export function resetLifecycleStateForTests(): void {
+  accountEpoch = 0;
+  activeViewKey = null;
+  activeCancelHandlers.clear();
+  customRequireRuntime = null;
+}
+
+export async function guardNimiRuntime(
+  options: NimiRequireRuntimeOptions,
+): Promise<NimiRequireRuntimeResult> {
+  const fn = customRequireRuntime ?? requireNimiRuntime;
+  return fn(options);
+}
 
 export function registerActiveNimiOperation(cancel: () => void): () => void {
   activeCancelHandlers.add(cancel);
@@ -45,98 +70,169 @@ export function abortAllActiveNimiOperations(): number {
     try {
       cancel();
     } catch {
-      // Best-effort abort during disconnect or unmount.
+      // Best-effort abort during disconnect, revocation, or teardown.
     }
   }
   return handlers.length;
 }
 
-export interface PassiveNimiLifecycleCallbacks {
-  readonly onAbortInFlightWork?: () => void;
+export function getActiveNimiOperationCount(): number {
+  return activeCancelHandlers.size;
+}
+
+export interface PassiveLifecycleObserverOptions {
   readonly onTransientDisconnect?: () => void;
-  readonly onAccountSessionCleared?: () => void;
-  readonly shell?: NimiShellElement | null;
+  readonly onSessionReset?: (reason: SessionResetReason, nextEpoch: number) => void;
+  readonly resolveShell?: () => Promise<NimiShellElement | null>;
 }
 
 /**
- * Passively attaches lifecycle listeners to `<nimi-shell>`.
- * - NEVER calls `requireNimiRuntime` on startup.
- * - Retains all local profiles, installed mods, and BepInEx `.cfg` edits on
- *   `nimi:scope-change({ scope: null, retained: true })` (transient disconnect)
- *   and manual disconnect, only aborting in-flight AI Mod Doctor turns.
+ * Canonical App Shell 0.28.0 session transition evaluator:
+ * - `snapshot.revoked` (boolean) is the sole revocation signal.
+ * - `snapshot.view?.viewKey` is the sole persistent view identity (`snapshot.view === null` is NOT revocation).
+ * - Same-view transient disconnects preserve `accountEpoch`, unsent prompt drafts, and all local mod profiles.
+ * - True revocation, sign-out, or cross-account switch increments `accountEpoch`, immediately stops in-flight
+ *   AI calls, and clears ONLY account-bound private AI state (never touching app-owned OS mod profiles).
  */
-export function attachPassiveNimiLifecycle(
-  callbacks: PassiveNimiLifecycleCallbacks = {},
+export function applySessionSnapshotTransition(
+  snapshot: Pick<NimiAppSessionSnapshot, 'revoked' | 'view' | 'identity'>,
+  options: Pick<PassiveLifecycleObserverOptions, 'onSessionReset'> = {},
+): SessionResetReason | null {
+  if (snapshot.revoked) {
+    accountEpoch += 1;
+    activeViewKey = null;
+    abortAllActiveNimiOperations();
+    options.onSessionReset?.('revoked', accountEpoch);
+    return 'revoked';
+  }
+
+  const nextViewKey = snapshot.view?.viewKey ?? null;
+
+  if (snapshot.identity.status === 'signed-out') {
+    if (activeViewKey !== null) {
+      accountEpoch += 1;
+      activeViewKey = null;
+      abortAllActiveNimiOperations();
+      options.onSessionReset?.('signed-out', accountEpoch);
+      return 'signed-out';
+    }
+    return null;
+  }
+
+  if (nextViewKey !== null) {
+    if (activeViewKey !== null && activeViewKey !== nextViewKey) {
+      accountEpoch += 1;
+      activeViewKey = nextViewKey;
+      abortAllActiveNimiOperations();
+      options.onSessionReset?.('account-switched', accountEpoch);
+      return 'account-switched';
+    }
+    activeViewKey = nextViewKey;
+  }
+
+  return null;
+}
+
+export function startPassiveNimiLifecycleObserver(
+  options: PassiveLifecycleObserverOptions = {},
 ): () => void {
   let disposed = false;
-  let boundShell: NimiShellElement | null = null;
+  let attachedShell: NimiShellElement | null = null;
 
-  const onScopeChange = (event: Event) => {
+  const handleStateChange = (event: Event) => {
+    const detail = (event as CustomEvent<{ readonly snapshot?: NimiAppSessionSnapshot }>).detail;
+    if (!detail?.snapshot) return;
+    applySessionSnapshotTransition(detail.snapshot, options);
+  };
+
+  const handleScopeChange = (event: Event) => {
     const detail = (
       event as CustomEvent<{
-        scope?: unknown | null;
-        retained?: boolean;
-        reason?: string;
+        readonly scope?: unknown;
+        readonly viewKey?: string | null;
+        readonly retained?: boolean;
+        readonly reason?: NimiScopeChangeReason;
       }>
     ).detail;
+    if (!detail) return;
 
-    if (!detail || detail.scope === null || detail.scope === undefined) {
+    const reason = detail.reason;
+    const detailViewKey = detail.viewKey ?? null;
+
+    if (reason === 'revoked') {
+      accountEpoch += 1;
+      activeViewKey = null;
       abortAllActiveNimiOperations();
-      callbacks.onAbortInFlightWork?.();
-      if (
-        detail?.retained === false &&
-        (detail.reason === 'signed-out' || detail.reason === 'revoked')
-      ) {
-        callbacks.onAccountSessionCleared?.();
-      } else {
-        callbacks.onTransientDisconnect?.();
+      options.onSessionReset?.('revoked', accountEpoch);
+      return;
+    }
+
+    if (reason === 'signed-out') {
+      accountEpoch += 1;
+      activeViewKey = null;
+      abortAllActiveNimiOperations();
+      options.onSessionReset?.('signed-out', accountEpoch);
+      return;
+    }
+
+    if (detailViewKey !== null) {
+      if (activeViewKey !== null && activeViewKey !== detailViewKey) {
+        accountEpoch += 1;
+        activeViewKey = detailViewKey;
+        abortAllActiveNimiOperations();
+        options.onSessionReset?.('account-switched', accountEpoch);
+        return;
+      }
+      activeViewKey = detailViewKey;
+    }
+
+    if (!detail.scope) {
+      abortAllActiveNimiOperations();
+      if (detail.retained || reason === 'transient-disconnect') {
+        options.onTransientDisconnect?.();
       }
     }
   };
 
-  const onDisconnected = (event: Event) => {
-    const detail = (
-      event as CustomEvent<{ retained?: boolean; manual?: boolean }>
-    ).detail;
+  const handleRevoked = () => {
+    accountEpoch += 1;
+    activeViewKey = null;
     abortAllActiveNimiOperations();
-    callbacks.onAbortInFlightWork?.();
-    if (detail?.retained === false && detail?.manual === true) {
-      callbacks.onAccountSessionCleared?.();
+    options.onSessionReset?.('revoked', accountEpoch);
+  };
+
+  const attach = (shell: NimiShellElement) => {
+    if (disposed) return;
+    attachedShell = shell;
+    if (shell.snapshot) {
+      applySessionSnapshotTransition(shell.snapshot, options);
     }
+    shell.addEventListener('nimi:state-change', handleStateChange);
+    shell.addEventListener('nimi:scope-change', handleScopeChange);
+    shell.addEventListener('nimi:revoked', handleRevoked);
   };
 
-  const onRevoked = () => {
-    abortAllActiveNimiOperations();
-    callbacks.onAbortInFlightWork?.();
-    callbacks.onAccountSessionCleared?.();
-  };
-
-  const bind = (shell: NimiShellElement) => {
-    if (disposed || boundShell === shell) return;
-    boundShell = shell;
-    shell.addEventListener('nimi:scope-change', onScopeChange);
-    shell.addEventListener('nimi:disconnected', onDisconnected);
-    shell.addEventListener('nimi:revoked', onRevoked);
-  };
-
-  const immediate = callbacks.shell ?? getNimiShell();
+  const immediate = getNimiShell();
   if (immediate) {
-    bind(immediate);
-  } else if (typeof document !== 'undefined') {
-    void waitForNimiShell({ timeoutMs: 8_000 })
-      .then((shell) => bind(shell))
-      .catch(() => {
-        // Offline / standalone environment without custom element upgrade.
-      });
+    attach(immediate);
+  } else {
+    const resolver =
+      options.resolveShell ??
+      (() => waitForNimiShell({ timeoutMs: 3000 }).catch(() => null));
+    void resolver().then((shell) => {
+      if (!disposed && shell) {
+        attach(shell);
+      }
+    });
   }
 
   return () => {
     disposed = true;
-    if (boundShell) {
-      boundShell.removeEventListener('nimi:scope-change', onScopeChange);
-      boundShell.removeEventListener('nimi:disconnected', onDisconnected);
-      boundShell.removeEventListener('nimi:revoked', onRevoked);
-      boundShell = null;
+    if (attachedShell) {
+      attachedShell.removeEventListener('nimi:state-change', handleStateChange);
+      attachedShell.removeEventListener('nimi:scope-change', handleScopeChange);
+      attachedShell.removeEventListener('nimi:revoked', handleRevoked);
+      attachedShell = null;
     }
   };
 }
