@@ -16,10 +16,5 @@
     "src-electron/**/*.ts",
     "src-electron/**/*.cts",
     "src-electron/**/*.d.ts"
-  ],
-  "exclude": [
-    "src-electron/electron-main.ts",
-    "src-electron/electron-main.dev.ts",
-    "src-electron/electron-preload.ts"
   ]
 }

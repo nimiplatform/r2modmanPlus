@@ -133,8 +133,9 @@ void app.whenReady().then(async () => {
     if (relPath.endsWith(path.sep)) {
       relPath = relPath.slice(0, -1);
     }
+    const resolvedRoot = path.resolve(publicFolder);
     const targetPath = path.resolve(publicFolder, relPath);
-    if (!targetPath.startsWith(path.resolve(publicFolder))) {
+    if (targetPath !== resolvedRoot && !targetPath.startsWith(resolvedRoot + path.sep)) {
       return new Response(null, { status: 403 });
     }
     try {
