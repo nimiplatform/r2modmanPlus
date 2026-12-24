@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [ebkr/r2modmanPlus](https://github.com/ebkr/r2modmanPlus)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/nimi/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # r2modmanPlus (Nimi Edition)
 
 Local-first multi-game mod manager and profile workbench adapted for Nimi v2 (`managed-web` + `web`, `access_mode: guest-preview`).

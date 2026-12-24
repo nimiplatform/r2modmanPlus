@@ -32,5 +32,5 @@ If Nimi is disconnected or the `mod_doctor` slot is unconfigured, invoking the A
 ## Help & Upstream Project
 
 - Upstream baseline: `ebkr/r2modmanPlus` v3.2.22 (`b2b4cbd`, MIT License)
-- Nimi adaptation repository & issues: https://github.com/nimiplatform/r2modmanPlus/issues
+- [Nimi fork](https://github.com/nimiplatform/r2modmanPlus) · [Report an issue](https://github.com/nimiplatform/nimi/issues)
 - Upstream repository: https://github.com/ebkr/r2modmanPlus
